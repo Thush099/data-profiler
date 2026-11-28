@@ -59,6 +59,19 @@ python main.py \
   --clean-output outputs/cleaned.csv
 ```
 
+### Comparing against a previous report
+
+Pass `--compare` with a previously saved `--output-report` JSON to see what changed since
+that run — row counts, missing-cell rate, added/removed columns, dtype changes, and
+per-column null-rate shifts. The diff is printed and saved as `profile_diff` in the new
+report:
+
+```bash
+python main.py --input-data data/sample_dirty.csv \
+  --output-report outputs/report.json \
+  --compare outputs/previous_report.json
+```
+
 ### Gating a pipeline with `--fail-on`
 
 By default the CLI always exits `0`, so a monitoring job cannot tell a clean run from a

@@ -139,3 +139,54 @@ class TestFormatReportSummary:
         )
         assert "Remediation Plan (1 prioritized actions):" in summary
         assert "1. [drop] x (affected_rows=3): too many nulls" in summary
+
+
+def test_diff_profiles_reports_dataset_and_column_changes():
+    from src.utils import diff_profiles
+
+    baseline = {
+        "profile": {
+            "row_count": 100,
+            "missing_cell_rate": 0.10,
+            "columns": [
+                {"name": "a", "dtype": "int64", "null_rate": 0.0},
+                {"name": "b", "dtype": "float64", "null_rate": 0.2},
+                {"name": "gone", "dtype": "object", "null_rate": 0.0},
+            ],
+        }
+    }
+    current = {
+        "profile": {
+            "row_count": 150,
+            "missing_cell_rate": 0.15,
+            "columns": [
+                {"name": "a", "dtype": "float64", "null_rate": 0.05},
+                {"name": "b", "dtype": "float64", "null_rate": 0.2},
+                {"name": "new", "dtype": "object", "null_rate": 0.0},
+            ],
+        }
+    }
+    diff = diff_profiles(baseline, current)
+    assert diff["row_count_delta"] == 50
+    assert diff["added_columns"] == ["new"]
+    assert diff["removed_columns"] == ["gone"]
+    assert diff["dtype_changes"] == [{"column": "a", "from": "int64", "to": "float64"}]
+    assert diff["null_rate_deltas"] == {"a": 0.05}
+
+
+def test_format_profile_diff_omits_empty_sections():
+    from src.utils import format_profile_diff
+
+    text = format_profile_diff(
+        {
+            "row_count_delta": 0,
+            "missing_cell_rate_delta": 0.0,
+            "added_columns": [],
+            "removed_columns": [],
+            "dtype_changes": [],
+            "null_rate_deltas": {},
+        }
+    )
+    assert "Rows: +0" in text
+    assert "Columns added" not in text
+    assert "Dtype" not in text

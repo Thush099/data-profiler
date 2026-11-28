@@ -3,7 +3,7 @@
 import json
 import math
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Mapping, Optional, Union
 
 import numpy as np
 import pandas as pd
@@ -58,6 +58,72 @@ def save_report(report: Dict[str, Any], file_path: Union[str, Path]) -> Path:
         json.dump(clean_payload, fh, indent=2)
         fh.write("\n")
     return path
+
+
+def _index_columns(columns: Any) -> Dict[str, Any]:
+    """Index a profile's columns mapping (or list of column dicts) by column name."""
+    if isinstance(columns, Mapping):
+        return dict(columns)
+    return {c["name"]: c for c in columns}
+
+
+def diff_profiles(
+    baseline: Mapping[str, Any], current: Mapping[str, Any]
+) -> Dict[str, Any]:
+    """Compare two saved report payloads and describe what changed in the profile."""
+    base_profile = baseline.get("profile", baseline)
+    curr_profile = current.get("profile", current)
+    base_cols = _index_columns(base_profile.get("columns", {}))
+    curr_cols = _index_columns(curr_profile.get("columns", {}))
+    shared = set(base_cols) & set(curr_cols)
+
+    dtype_changes = [
+        {
+            "column": name,
+            "from": base_cols[name].get("dtype"),
+            "to": curr_cols[name].get("dtype"),
+        }
+        for name in sorted(shared)
+        if base_cols[name].get("dtype") != curr_cols[name].get("dtype")
+    ]
+    null_rate_deltas: Dict[str, float] = {}
+    for name in sorted(shared):
+        delta = round(
+            curr_cols[name].get("null_rate", 0.0) - base_cols[name].get("null_rate", 0.0),
+            6,
+        )
+        if delta != 0.0:
+            null_rate_deltas[name] = delta
+
+    return {
+        "row_count_delta": int(curr_profile.get("row_count", 0))
+        - int(base_profile.get("row_count", 0)),
+        "missing_cell_rate_delta": round(
+            curr_profile.get("missing_cell_rate", 0.0)
+            - base_profile.get("missing_cell_rate", 0.0),
+            6,
+        ),
+        "added_columns": sorted(set(curr_cols) - set(base_cols)),
+        "removed_columns": sorted(set(base_cols) - set(curr_cols)),
+        "dtype_changes": dtype_changes,
+        "null_rate_deltas": null_rate_deltas,
+    }
+
+
+def format_profile_diff(diff: Mapping[str, Any]) -> str:
+    """Format a profile diff as a concise terminal section."""
+    lines = ["=== Profile Diff vs baseline ==="]
+    lines.append(f"Rows: {diff['row_count_delta']:+d}")
+    lines.append(f"Missing-cell rate: {diff['missing_cell_rate_delta']:+.4f}")
+    if diff["added_columns"]:
+        lines.append("Columns added: " + ", ".join(diff["added_columns"]))
+    if diff["removed_columns"]:
+        lines.append("Columns removed: " + ", ".join(diff["removed_columns"]))
+    for change in diff["dtype_changes"]:
+        lines.append(f"Dtype change: {change['column']} ({change['from']} -> {change['to']})")
+    for name, delta in diff["null_rate_deltas"].items():
+        lines.append(f"Null-rate change: {name} {delta:+.4f}")
+    return "\n".join(lines)
 
 
 def format_report_summary(

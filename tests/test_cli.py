@@ -150,3 +150,36 @@ def test_cli_missing_contract_reports_clean_error(tmp_path, capsys):
         main(["--input-data", str(sample), "--contract", str(tmp_path / "nope.json")])
     assert excinfo.value.code == 2
     assert "contract file not found" in capsys.readouterr().err
+
+
+def test_cli_compare_attaches_profile_diff(tmp_path):
+    import json
+
+    from main import main as cli_main
+
+    baseline_path = tmp_path / "baseline.json"
+    report_path = tmp_path / "report.json"
+    assert cli_main(["--output-report", str(report_path)]) == 0
+    baseline = json.loads(report_path.read_text())
+    baseline["profile"]["row_count"] += 5
+    baseline_path.write_text(json.dumps(baseline))
+
+    assert (
+        cli_main(
+            ["--output-report", str(report_path), "--compare", str(baseline_path)]
+        )
+        == 0
+    )
+    report = json.loads(report_path.read_text())
+    assert report["profile_diff"]["row_count_delta"] == -5
+
+
+def test_cli_missing_compare_report_is_clean(tmp_path, capsys):
+    import pytest
+
+    from main import main as cli_main
+
+    with pytest.raises(SystemExit) as excinfo:
+        cli_main(["--compare", str(tmp_path / "nope.json")])
+    assert excinfo.value.code == 2
+    assert "comparison report not found" in capsys.readouterr().err

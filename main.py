@@ -1,13 +1,21 @@
 """CLI entry point for tabular data profiling, contract validation, and remediation."""
 
 import argparse
+import json
 from pathlib import Path
 from typing import Optional
 
 from config import Config
 from src.models import DataContract
 from src.pipeline import DataQualityPipeline, PipelineOutput
-from src.utils import format_report_summary, load_data, save_dataframe, save_report
+from src.utils import (
+    diff_profiles,
+    format_profile_diff,
+    format_report_summary,
+    load_data,
+    save_dataframe,
+    save_report,
+)
 
 
 def _resolve_input_path(raw_path: str) -> Path:
@@ -44,6 +52,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-report",
         default=None,
         help="Optional path to write full JSON profile and remediation report.",
+    )
+    parser.add_argument(
+        "--compare",
+        default=None,
+        help=(
+            "Optional path to a previously saved --output-report JSON; this run's "
+            "report gains a 'profile_diff' section describing what changed since then."
+        ),
     )
     parser.add_argument(
         "--clean-output",
@@ -120,6 +136,18 @@ def main(argv: Optional[list[str]] = None) -> int:
     )
     report_dict = result.to_dict()
 
+    if args.compare:
+        compare_path = _resolve_input_path(args.compare)
+        if not compare_path.is_file():
+            parser.error(f"comparison report not found: {compare_path}")
+        try:
+            baseline = json.loads(compare_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            parser.error(f"cannot read comparison report '{compare_path}': {exc}")
+        if not isinstance(baseline, dict):
+            parser.error(f"comparison report '{compare_path}' is not a JSON object")
+        report_dict["profile_diff"] = diff_profiles(baseline, report_dict)
+
     print(
         format_report_summary(
             profile_dict=report_dict["profile"],
@@ -127,6 +155,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             remediation_dict=report_dict["remediation_plan"],
         )
     )
+    if "profile_diff" in report_dict:
+        print("\n" + format_profile_diff(report_dict["profile_diff"]))
 
     if args.output_report:
         saved_report = save_report(report_dict, args.output_report)
