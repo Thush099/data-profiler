@@ -54,6 +54,7 @@ Full options:
 python main.py \
   --input-data data/sample_dirty.csv \
   --contract path/to/contract.json \
+  --config path/to/thresholds.json \
   --target churned \
   --output-report outputs/report.json \
   --clean-output outputs/cleaned.csv
@@ -93,6 +94,28 @@ python main.py --input-data data/sample_dirty.csv --fail-on high
 ```
 
 An unknown level is rejected by argparse rather than silently disabling the gate.
+
+### Tuning thresholds with `--config`
+
+The profiling thresholds that drive warnings — `iqr_multiplier`, `zscore_threshold`,
+`max_null_rate_warning`, `imbalance_ratio_threshold`, `leakage_correlation_threshold`, and
+`leakage_purity_threshold` — are `Config` fields with sensible defaults. Pass a JSON file to
+override any of them without editing source, which is useful when a dataset needs stricter or
+looser sensitivity than the defaults:
+
+```bash
+cat > thresholds.json <<'JSON'
+{ "zscore_threshold": 2.5, "max_null_rate_warning": 0.10, "iqr_multiplier": 2.0 }
+JSON
+
+python main.py --input-data data/sample_dirty.csv \
+  --config thresholds.json --fail-on high
+```
+
+Omitted keys keep their defaults, so you only name the thresholds you want to change. Unknown
+keys and non-numeric values are rejected by name — a typo cannot silently leave a threshold at
+its default. A missing or invalid config file exits `2` with a clean error naming the file and
+the offending key.
 
 ### Example CLI Output (`python main.py`)
 

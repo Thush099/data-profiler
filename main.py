@@ -76,6 +76,15 @@ def build_parser() -> argparse.ArgumentParser:
             "Default 'none' always exits 0."
         ),
     )
+    parser.add_argument(
+        "--config",
+        default=None,
+        help=(
+            "Optional JSON file of threshold overrides "
+            "(e.g. {\"zscore_threshold\": 2.5, \"max_null_rate_warning\": 0.1}). "
+            "Omitted keys keep their defaults; unknown keys are rejected."
+        ),
+    )
     return parser
 
 
@@ -111,7 +120,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    config = Config()
+    if args.config is not None:
+        config_path = _resolve_input_path(args.config)
+        if not config_path.is_file():
+            parser.error(f"config file not found: {config_path}")
+        try:
+            config = Config.from_json_file(config_path)
+        except (OSError, ValueError) as exc:
+            parser.error(f"invalid --config '{config_path}': {exc}")
+    else:
+        config = Config()
     input_path = _resolve_input_path(args.input_data)
     if not input_path.is_file():
         parser.error(f"input data file not found: {input_path}")
