@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from pandas.errors import EmptyDataError
+
 from config import Config
 from src.models import DataContract
 from src.pipeline import DataQualityPipeline, PipelineOutput
@@ -133,7 +135,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     input_path = _resolve_input_path(args.input_data)
     if not input_path.is_file():
         parser.error(f"input data file not found: {input_path}")
-    df = load_data(input_path)
+    try:
+        df = load_data(input_path)
+    except EmptyDataError:
+        parser.error(f"input data file is empty or has no columns: {input_path}")
 
     contract: Optional[DataContract] = None
     if args.contract:

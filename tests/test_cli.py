@@ -178,6 +178,17 @@ def test_cli_missing_input_reports_clean_error(tmp_path, capsys):
     assert "input data file not found" in capsys.readouterr().err
 
 
+def test_cli_empty_input_reports_clean_error(tmp_path, capsys):
+    import pytest
+
+    empty = tmp_path / "empty.csv"
+    empty.write_text("")
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--input-data", str(empty)])
+    assert excinfo.value.code == 2
+    assert "empty" in capsys.readouterr().err
+
+
 def test_cli_missing_contract_reports_clean_error(tmp_path, capsys):
     import pytest
 
