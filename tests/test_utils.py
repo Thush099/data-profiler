@@ -1,7 +1,6 @@
 """Unit tests for I/O, JSON conversion, and report summary helpers."""
 
 import json
-import math
 
 import numpy as np
 import pandas as pd
@@ -114,9 +113,7 @@ class TestFormatReportSummary:
                 "passed": False,
                 "passed_rules": 1,
                 "total_rules_checked": 2,
-                "violations": [
-                    {"column": "x", "rule": "not_null", "message": "1 null value"}
-                ],
+                "violations": [{"column": "x", "rule": "not_null", "message": "1 null value"}],
             },
         )
         assert "Contract 'demo': FAILED (1/2 rules passed)" in summary

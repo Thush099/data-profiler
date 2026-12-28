@@ -1,11 +1,12 @@
 """Typed dataclasses for data profiling, schema contracts, and remediation."""
 
-from dataclasses import asdict, dataclass, field
 import json
 import math
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass, field
 from numbers import Real
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Union
+from typing import Any
 
 
 @dataclass
@@ -15,10 +16,10 @@ class QualityWarning:
     category: str
     severity: str
     message: str
-    column: Optional[str] = None
-    details: Dict[str, Any] = field(default_factory=dict)
+    column: str | None = None
+    details: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize warning to a JSON-compatible dictionary."""
         return asdict(self)
 
@@ -38,23 +39,23 @@ class ColumnProfile:
     uniqueness_ratio: float
     is_constant: bool
     is_all_null: bool
-    mean: Optional[float] = None
-    std: Optional[float] = None
-    min: Optional[float] = None
-    q25: Optional[float] = None
-    median: Optional[float] = None
-    q75: Optional[float] = None
-    max: Optional[float] = None
-    iqr: Optional[float] = None
-    skewness: Optional[float] = None
+    mean: float | None = None
+    std: float | None = None
+    min: float | None = None
+    q25: float | None = None
+    median: float | None = None
+    q75: float | None = None
+    max: float | None = None
+    iqr: float | None = None
+    skewness: float | None = None
     iqr_outlier_count: int = 0
     zscore_outlier_count: int = 0
-    mode: Optional[Any] = None
-    top_values: List[Dict[str, Any]] = field(default_factory=list)
-    min_datetime: Optional[str] = None
-    max_datetime: Optional[str] = None
+    mode: Any | None = None
+    top_values: list[dict[str, Any]] = field(default_factory=list)
+    min_datetime: str | None = None
+    max_datetime: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize column profile to a JSON-compatible dictionary."""
         return asdict(self)
 
@@ -69,13 +70,13 @@ class DatasetProfile:
     duplicate_row_rate: float
     total_missing_cells: int
     missing_cell_rate: float
-    constant_columns: List[str] = field(default_factory=list)
-    all_null_columns: List[str] = field(default_factory=list)
-    target_column: Optional[str] = None
-    columns: Dict[str, ColumnProfile] = field(default_factory=dict)
-    warnings: List[QualityWarning] = field(default_factory=list)
+    constant_columns: list[str] = field(default_factory=list)
+    all_null_columns: list[str] = field(default_factory=list)
+    target_column: str | None = None
+    columns: dict[str, ColumnProfile] = field(default_factory=dict)
+    warnings: list[QualityWarning] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize dataset profile to a JSON-compatible dictionary."""
         return {
             "row_count": self.row_count,
@@ -98,18 +99,16 @@ class ColumnRule:
 
     column: str
     not_null: bool = False
-    min_value: Optional[float] = None
-    max_value: Optional[float] = None
-    allowed_values: Optional[List[Any]] = None
+    min_value: float | None = None
+    max_value: float | None = None
+    allowed_values: list[Any] | None = None
     unique: bool = False
-    max_null_rate: Optional[float] = None
+    max_null_rate: float | None = None
 
     def __post_init__(self) -> None:
         for name, bound in (("min_value", self.min_value), ("max_value", self.max_value)):
             if bound is not None and (
-                isinstance(bound, bool)
-                or not isinstance(bound, Real)
-                or not math.isfinite(bound)
+                isinstance(bound, bool) or not isinstance(bound, Real) or not math.isfinite(bound)
             ):
                 raise ValueError(
                     f"Invalid rule for '{self.column}': {name} must be finite, got {bound!r}."
@@ -123,16 +122,14 @@ class ColumnRule:
                 f"Invalid rule for '{self.column}': min_value ({self.min_value}) > max_value ({self.max_value})."
             )
         if self.max_null_rate is not None and not 0.0 <= self.max_null_rate <= 1.0:
-            raise ValueError(
-                f"Invalid max_null_rate for '{self.column}': must be in [0, 1]."
-            )
+            raise ValueError(f"Invalid max_null_rate for '{self.column}': must be in [0, 1].")
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize rule to dictionary."""
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any], column_name: Optional[str] = None) -> "ColumnRule":
+    def from_dict(cls, data: dict[str, Any], column_name: str | None = None) -> "ColumnRule":
         """Create a ColumnRule from a mapping."""
         col = data.get("column") or column_name
         if not col:
@@ -142,7 +139,9 @@ class ColumnRule:
             not_null=bool(data.get("not_null", False)),
             min_value=data.get("min_value"),
             max_value=data.get("max_value"),
-            allowed_values=list(data["allowed_values"]) if data.get("allowed_values") is not None else None,
+            allowed_values=list(data["allowed_values"])
+            if data.get("allowed_values") is not None
+            else None,
             unique=bool(data.get("unique", False)),
             max_null_rate=data.get("max_null_rate"),
         )
@@ -153,11 +152,11 @@ class DataContract:
     """Collection of declarative column rules defining a dataset contract."""
 
     name: str = "data_contract"
-    rules: Union[Dict[str, ColumnRule], Sequence[ColumnRule]] = field(default_factory=dict)
+    rules: dict[str, ColumnRule] | Sequence[ColumnRule] = field(default_factory=dict)
     strict_columns: bool = False
 
     def __post_init__(self) -> None:
-        normalized: Dict[str, ColumnRule] = {}
+        normalized: dict[str, ColumnRule] = {}
         if isinstance(self.rules, dict):
             for col_name, rule in self.rules.items():
                 if isinstance(rule, ColumnRule):
@@ -178,7 +177,7 @@ class DataContract:
                     raise TypeError(f"Unsupported rule entry: {type(rule)}")
         self.rules = normalized
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize contract to a JSON-compatible dictionary."""
         assert isinstance(self.rules, dict)
         return {
@@ -191,24 +190,28 @@ class DataContract:
         """Serialize contract to JSON text."""
         return json.dumps(self.to_dict(), indent=indent)
 
-    def to_json_file(self, file_path: Union[str, Path]) -> None:
+    def to_json_file(self, file_path: str | Path) -> None:
         """Write contract to a JSON file."""
         path = Path(file_path)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(self.to_json() + "\n", encoding="utf-8")
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "DataContract":
+    def from_dict(cls, data: dict[str, Any]) -> "DataContract":
         """Construct a DataContract from a dictionary representation."""
         raw_rules = data.get("rules", {})
-        parsed_rules: Dict[str, ColumnRule] = {}
+        parsed_rules: dict[str, ColumnRule] = {}
         if isinstance(raw_rules, list):
             for entry in raw_rules:
                 rule = ColumnRule.from_dict(entry)
                 parsed_rules[rule.column] = rule
         elif isinstance(raw_rules, dict):
             for col_name, entry in raw_rules.items():
-                rule = entry if isinstance(entry, ColumnRule) else ColumnRule.from_dict(entry, column_name=col_name)
+                rule = (
+                    entry
+                    if isinstance(entry, ColumnRule)
+                    else ColumnRule.from_dict(entry, column_name=col_name)
+                )
                 parsed_rules[rule.column] = rule
         else:
             raise ValueError("'rules' in contract payload must be a dict or list.")
@@ -224,7 +227,7 @@ class DataContract:
         return cls.from_dict(json.loads(payload))
 
     @classmethod
-    def from_json_file(cls, file_path: Union[str, Path]) -> "DataContract":
+    def from_json_file(cls, file_path: str | Path) -> "DataContract":
         """Load a DataContract from a JSON file."""
         path = Path(file_path)
         try:
@@ -246,10 +249,10 @@ class ContractViolation:
     failed_count: int
     failure_rate: float
     message: str
-    sample_indices: List[Any] = field(default_factory=list)
-    details: Dict[str, Any] = field(default_factory=dict)
+    sample_indices: list[Any] = field(default_factory=list)
+    details: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize violation to a dictionary."""
         return asdict(self)
 
@@ -263,11 +266,11 @@ class ContractReport:
     total_rules_checked: int
     passed_rules: int
     failed_rules: int
-    violations: List[ContractViolation] = field(default_factory=list)
-    violating_row_indices: List[Any] = field(default_factory=list)
-    violating_row_positions: List[int] = field(default_factory=list)
+    violations: list[ContractViolation] = field(default_factory=list)
+    violating_row_indices: list[Any] = field(default_factory=list)
+    violating_row_positions: list[int] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize contract validation report to a dictionary."""
         return {
             "contract_name": self.contract_name,
@@ -290,9 +293,9 @@ class RemediationAction:
     target: str
     reason: str
     affected_rows: int = 0
-    params: Dict[str, Any] = field(default_factory=dict)
+    params: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize remediation action to a dictionary."""
         return asdict(self)
 
@@ -301,9 +304,9 @@ class RemediationAction:
 class RemediationPlan:
     """Ordered collection of remediation actions for a dataset."""
 
-    actions: List[RemediationAction] = field(default_factory=list)
+    actions: list[RemediationAction] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize remediation plan to a dictionary."""
         return {
             "total_actions": len(self.actions),
@@ -317,13 +320,13 @@ class RemediationResult:
 
     cleaned_df: Any
     quarantined_df: Any
-    applied_actions: List[str]
+    applied_actions: list[str]
     rows_before: int
     rows_after: int
     rows_quarantined: int
-    columns_dropped: List[str] = field(default_factory=list)
+    columns_dropped: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize summary metadata (excluding raw DataFrames) to dictionary."""
         return {
             "applied_actions": list(self.applied_actions),

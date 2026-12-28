@@ -1,7 +1,7 @@
 """Tabular data profiler with semantic type inference and quality diagnostics."""
 
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -10,7 +10,9 @@ from config import Config
 from src.models import ColumnProfile, DatasetProfile, QualityWarning
 
 _BOOL_STRINGS = {"true", "false", "yes", "no", "t", "f", "y", "n"}
-_DATE_HINT_RE = re.compile(r"[-/:T]|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", re.IGNORECASE)
+_DATE_HINT_RE = re.compile(
+    r"[-/:T]|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", re.IGNORECASE
+)
 _ID_SUFFIXES = ("_id", "_uuid", "_guid", "_key", "_code")
 _ID_PREFIXES = ("id_", "uuid_", "guid_")
 
@@ -18,13 +20,13 @@ _ID_PREFIXES = ("id_", "uuid_", "guid_")
 class DataProfiler:
     """Profiles DataFrames for schema types, statistics, anomalies, and target warnings."""
 
-    def __init__(self, config: Optional[Config] = None) -> None:
+    def __init__(self, config: Config | None = None) -> None:
         self.config = config or Config()
 
     def profile(
         self,
         df: pd.DataFrame,
-        target: Optional[str] = None,
+        target: str | None = None,
     ) -> DatasetProfile:
         """Compute dataset-level and column-level data quality profiles."""
         if not isinstance(df, pd.DataFrame):
@@ -44,10 +46,10 @@ class DataProfiler:
         total_missing_cells = int(df.isna().sum().sum()) if total_cells > 0 else 0
         missing_cell_rate = float(total_missing_cells / total_cells) if total_cells > 0 else 0.0
 
-        columns: Dict[str, ColumnProfile] = {}
-        constant_columns: List[str] = []
-        all_null_columns: List[str] = []
-        warnings: List[QualityWarning] = []
+        columns: dict[str, ColumnProfile] = {}
+        constant_columns: list[str] = []
+        all_null_columns: list[str] = []
+        warnings: list[QualityWarning] = []
 
         if row_count == 0:
             warnings.append(
@@ -64,7 +66,10 @@ class DataProfiler:
                     category="duplicate_rows",
                     severity="warning",
                     message=f"Found {duplicate_row_count} exact duplicate row(s) ({duplicate_row_rate:.1%}).",
-                    details={"duplicate_row_count": duplicate_row_count, "rate": duplicate_row_rate},
+                    details={
+                        "duplicate_row_count": duplicate_row_count,
+                        "rate": duplicate_row_rate,
+                    },
                 )
             )
 
@@ -103,7 +108,10 @@ class DataProfiler:
                                 f"Column '{col_name}' has {col_profile.null_count} missing values "
                                 f"({col_profile.null_rate:.1%})."
                             ),
-                            details={"null_count": col_profile.null_count, "null_rate": col_profile.null_rate},
+                            details={
+                                "null_count": col_profile.null_count,
+                                "null_rate": col_profile.null_rate,
+                            },
                         )
                     )
                 if col_profile.iqr_outlier_count > 0:
@@ -248,7 +256,7 @@ class DataProfiler:
                 q75 = float(vals.quantile(0.75))
                 iqr_val = float(q75 - q25)
 
-                skew_val: Optional[float]
+                skew_val: float | None
                 if len(vals) >= 3:
                     skew_val = 0.0 if std_val == 0.0 else float(vals.skew())
                 else:
@@ -304,9 +312,9 @@ class DataProfiler:
         self,
         df: pd.DataFrame,
         target: str,
-        columns: Dict[str, ColumnProfile],
-    ) -> List[QualityWarning]:
-        warnings: List[QualityWarning] = []
+        columns: dict[str, ColumnProfile],
+    ) -> list[QualityWarning]:
+        warnings: list[QualityWarning] = []
         target_series = df[target]
         target_profile = columns[target]
         target_non_null = target_series.dropna()
@@ -315,9 +323,8 @@ class DataProfiler:
             return warnings
 
         # 1. Class imbalance check for discrete targets
-        is_discrete_target = (
-            target_profile.semantic_type in ("categorical", "boolean")
-            or (target_profile.semantic_type == "numeric" and target_profile.cardinality <= 20)
+        is_discrete_target = target_profile.semantic_type in ("categorical", "boolean") or (
+            target_profile.semantic_type == "numeric" and target_profile.cardinality <= 20
         )
         if is_discrete_target:
             counts = target_non_null.value_counts()
@@ -389,7 +396,9 @@ class DataProfiler:
                     # Max target count within each predictor category
                     correct_per_group = grouped.groupby(level=0, observed=True).max().sum()
                     purity = float(correct_per_group / n_valid)
-                    if (purity - baseline_acc) >= 0.02 and purity >= self.config.leakage_purity_threshold:
+                    if (
+                        purity - baseline_acc
+                    ) >= 0.02 and purity >= self.config.leakage_purity_threshold:
                         warnings.append(
                             QualityWarning(
                                 category="target_leakage",
@@ -410,19 +419,33 @@ class DataProfiler:
         return warnings
 
     @staticmethod
-    def _as_numeric_for_corr(series: pd.Series, semantic_type: str) -> Optional[pd.Series]:
+    def _as_numeric_for_corr(series: pd.Series, semantic_type: str) -> pd.Series | None:
         if semantic_type == "numeric":
             return pd.to_numeric(series, errors="coerce").astype(float)
         if semantic_type == "boolean":
             if pd.api.types.is_bool_dtype(series):
                 return series.astype(float)
-            mapping = {"true": 1.0, "yes": 1.0, "t": 1.0, "y": 1.0, "1": 1.0,
-                       "false": 0.0, "no": 0.0, "f": 0.0, "n": 0.0, "0": 0.0}
+            mapping = {
+                "true": 1.0,
+                "yes": 1.0,
+                "t": 1.0,
+                "y": 1.0,
+                "1": 1.0,
+                "false": 0.0,
+                "no": 0.0,
+                "f": 0.0,
+                "n": 0.0,
+                "0": 0.0,
+            }
             return series.map(
                 lambda v: (
                     np.nan
                     if pd.isna(v)
-                    else (float(v) if isinstance(v, (bool, np.bool_, int, float)) else mapping.get(str(v).strip().lower(), np.nan))
+                    else (
+                        float(v)
+                        if isinstance(v, (bool, np.bool_, int, float))
+                        else mapping.get(str(v).strip().lower(), np.nan)
+                    )
                 )
             ).astype(float)
         return None

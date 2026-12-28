@@ -14,7 +14,18 @@ def test_semantic_type_inference_all_five_types():
             "user_id": [f"USR-{i:03d}" for i in range(10)],
             "signup_date": [f"2025-01-{i + 1:02d}" for i in range(10)],
             "age": [22, 25, 30, 35, 40, 45, 50, 55, 60, 65],
-            "plan": ["Basic", "Pro", "Basic", "Enterprise", "Pro", "Basic", "Pro", "Basic", "Enterprise", "Pro"],
+            "plan": [
+                "Basic",
+                "Pro",
+                "Basic",
+                "Enterprise",
+                "Pro",
+                "Basic",
+                "Pro",
+                "Basic",
+                "Enterprise",
+                "Pro",
+            ],
             "is_active": [True, False, True, None, True, False, True, True, False, True],
             "subscribed_str": ["yes", "no", "yes", "yes", "no", "no", "yes", "no", "yes", "no"],
             "is_verified": [1, 0, 1, 1, 0, 1, 0, 1, 0, 1],
@@ -50,7 +61,9 @@ def test_profiling_statistics_quantiles_outliers_duplicates_constants():
 
     score_prof = profile.columns["score"]
     assert score_prof.null_count == 0
-    assert score_prof.q25 is not None and score_prof.median is not None and score_prof.q75 is not None
+    assert (
+        score_prof.q25 is not None and score_prof.median is not None and score_prof.q75 is not None
+    )
     assert score_prof.iqr == pytest.approx(score_prof.q75 - score_prof.q25)
     assert score_prof.skewness is not None and score_prof.skewness > 1.0
     assert score_prof.iqr_outlier_count >= 1
@@ -124,8 +137,7 @@ def test_empty_dataframe_and_all_null_column_edge_cases():
     assert null_prof.columns["empty_col"].null_rate == 1.0
     assert null_prof.columns["empty_col"].cardinality == 0
     assert any(
-        w.category == "all_null_column" and w.column == "empty_col"
-        for w in null_prof.warnings
+        w.category == "all_null_column" and w.column == "empty_col" for w in null_prof.warnings
     )
 
 

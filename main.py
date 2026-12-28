@@ -2,8 +2,8 @@
 
 import argparse
 import json
+import logging
 from pathlib import Path
-from typing import Optional
 
 from pandas.errors import EmptyDataError
 
@@ -83,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Optional JSON file of threshold overrides "
-            "(e.g. {\"zscore_threshold\": 2.5, \"max_null_rate_warning\": 0.1}). "
+            '(e.g. {"zscore_threshold": 2.5, "max_null_rate_warning": 0.1}). '
             "Omitted keys keep their defaults; unknown keys are rejected."
         ),
     )
@@ -117,7 +117,10 @@ def exit_code_for(result: PipelineOutput, fail_on: str) -> int:
     return 1 if severities else 0
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+logger = logging.getLogger("data_profiler")
+
+
+def main(argv: list[str] | None = None) -> int:
     """Run CLI profiling pipeline."""
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -140,7 +143,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     except EmptyDataError:
         parser.error(f"input data file is empty or has no columns: {input_path}")
 
-    contract: Optional[DataContract] = None
+    contract: DataContract | None = None
     if args.contract:
         contract_path = _resolve_input_path(args.contract)
         if not contract_path.is_file():

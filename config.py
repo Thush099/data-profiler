@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields
 import json
 import math
+from collections.abc import Mapping
+from dataclasses import dataclass, field, fields
 from numbers import Real
 from pathlib import Path
-from typing import Any, Dict, Mapping
+from typing import Any
 
 
 @dataclass
@@ -21,7 +22,7 @@ class Config:
     leakage_correlation_threshold: float = 0.95
     leakage_purity_threshold: float = 0.98
     default_input_path: str = "data/sample_dirty.csv"
-    remediation_strategy: Dict[str, str] = field(
+    remediation_strategy: dict[str, str] = field(
         default_factory=lambda: {
             "duplicates": "drop_duplicates",
             "numeric_missing": "impute_median",
@@ -52,7 +53,7 @@ class Config:
             raise ValueError("leakage_purity_threshold must be in (0, 1].")
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "Config":
+    def from_dict(cls, data: Mapping[str, Any]) -> Config:
         """Build a config from a mapping of overrides merged over the defaults.
 
         Omitted keys keep their defaults, so callers only specify what they want
@@ -60,9 +61,7 @@ class Config:
         typo cannot silently leave a threshold at its default.
         """
         if not isinstance(data, Mapping):
-            raise ValueError(
-                "config must be a JSON object mapping setting names to values"
-            )
+            raise ValueError("config must be a JSON object mapping setting names to values")
         allowed = {f.name for f in fields(cls)}
         unknown = sorted(set(data) - allowed)
         if unknown:
@@ -79,27 +78,21 @@ class Config:
         for key, value in data.items():
             if key in numeric:
                 if isinstance(value, bool) or not isinstance(value, Real):
-                    raise ValueError(
-                        f"config value for {key!r} must be a number; got {value!r}"
-                    )
+                    raise ValueError(f"config value for {key!r} must be a number; got {value!r}")
             elif key == "default_input_path":
                 if not isinstance(value, str):
-                    raise ValueError(
-                        f"config value for {key!r} must be a string; got {value!r}"
-                    )
+                    raise ValueError(f"config value for {key!r} must be a string; got {value!r}")
             elif key == "remediation_strategy":
                 if not isinstance(value, dict) or not all(
-                    isinstance(k, str) and isinstance(v, str)
-                    for k, v in value.items()
+                    isinstance(k, str) and isinstance(v, str) for k, v in value.items()
                 ):
                     raise ValueError(
-                        f"config value for {key!r} must be an object mapping "
-                        "strings to strings"
+                        f"config value for {key!r} must be an object mapping strings to strings"
                     )
         return cls(**dict(data))
 
     @classmethod
-    def from_json_file(cls, path: str | Path) -> "Config":
+    def from_json_file(cls, path: str | Path) -> Config:
         """Load config overrides from a JSON file (see ``from_dict``)."""
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls.from_dict(raw)

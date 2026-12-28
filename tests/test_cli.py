@@ -1,9 +1,9 @@
 """CLI smoke tests for data-profiler."""
 
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pandas as pd
 
@@ -212,12 +212,7 @@ def test_cli_compare_attaches_profile_diff(tmp_path):
     baseline["profile"]["row_count"] += 5
     baseline_path.write_text(json.dumps(baseline))
 
-    assert (
-        cli_main(
-            ["--output-report", str(report_path), "--compare", str(baseline_path)]
-        )
-        == 0
-    )
+    assert cli_main(["--output-report", str(report_path), "--compare", str(baseline_path)]) == 0
     report = json.loads(report_path.read_text())
     assert report["profile_diff"]["row_count_delta"] == -5
 

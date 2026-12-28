@@ -1,7 +1,7 @@
 """End-to-end orchestration pipeline combining profiling, contracts, and remediation."""
 
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any
 
 import pandas as pd
 
@@ -23,13 +23,13 @@ class PipelineOutput:
     """Structured result from executing the DataQualityPipeline."""
 
     profile: DatasetProfile
-    contract_report: Optional[ContractReport]
+    contract_report: ContractReport | None
     remediation_plan: RemediationPlan
-    remediation_result: Optional[RemediationResult] = None
+    remediation_result: RemediationResult | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert pipeline results to a JSON-serializable report dictionary."""
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "profile": self.profile.to_dict(),
             "contract_validation": (
                 self.contract_report.to_dict() if self.contract_report is not None else None
@@ -44,7 +44,7 @@ class PipelineOutput:
 class DataQualityPipeline:
     """Runs profiling, optional contract validation, and remediation planning."""
 
-    def __init__(self, config: Optional[Config] = None) -> None:
+    def __init__(self, config: Config | None = None) -> None:
         self.config = config or Config()
         self.profiler = DataProfiler(config=self.config)
         self.validator = ContractValidator()
@@ -53,15 +53,13 @@ class DataQualityPipeline:
     def run(
         self,
         df: pd.DataFrame,
-        contract: Optional[DataContract] = None,
-        target: Optional[str] = None,
+        contract: DataContract | None = None,
+        target: str | None = None,
         execute_remediation: bool = False,
     ) -> PipelineOutput:
         """Execute profiling, contract validation, and optional remediation."""
         profile = self.profiler.profile(df, target=target)
-        contract_report = (
-            self.validator.validate(df, contract) if contract is not None else None
-        )
+        contract_report = self.validator.validate(df, contract) if contract is not None else None
         remediation_plan = self.planner.plan(profile, contract_report=contract_report)
         remediation_result = (
             apply_remediation(df, remediation_plan) if execute_remediation else None

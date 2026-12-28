@@ -2,14 +2,15 @@
 
 import json
 import math
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional, Union
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 
-def load_data(file_path: Union[str, Path]) -> pd.DataFrame:
+def load_data(file_path: str | Path) -> pd.DataFrame:
     """Load a CSV file into a pandas DataFrame."""
     path = Path(file_path)
     if not path.exists():
@@ -17,7 +18,7 @@ def load_data(file_path: Union[str, Path]) -> pd.DataFrame:
     return pd.read_csv(path)
 
 
-def save_dataframe(df: pd.DataFrame, file_path: Union[str, Path]) -> Path:
+def save_dataframe(df: pd.DataFrame, file_path: str | Path) -> Path:
     """Write a DataFrame to CSV, creating parent directories as needed."""
     path = Path(file_path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -49,7 +50,7 @@ def to_json_safe(obj: Any) -> Any:
     return obj
 
 
-def save_report(report: Dict[str, Any], file_path: Union[str, Path]) -> Path:
+def save_report(report: dict[str, Any], file_path: str | Path) -> Path:
     """Persist a profiling/validation report dictionary to a JSON file."""
     path = Path(file_path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -60,16 +61,14 @@ def save_report(report: Dict[str, Any], file_path: Union[str, Path]) -> Path:
     return path
 
 
-def _index_columns(columns: Any) -> Dict[str, Any]:
+def _index_columns(columns: Any) -> dict[str, Any]:
     """Index a profile's columns mapping (or list of column dicts) by column name."""
     if isinstance(columns, Mapping):
         return dict(columns)
     return {c["name"]: c for c in columns}
 
 
-def diff_profiles(
-    baseline: Mapping[str, Any], current: Mapping[str, Any]
-) -> Dict[str, Any]:
+def diff_profiles(baseline: Mapping[str, Any], current: Mapping[str, Any]) -> dict[str, Any]:
     """Compare two saved report payloads and describe what changed in the profile."""
     base_profile = baseline.get("profile", baseline)
     curr_profile = current.get("profile", current)
@@ -86,7 +85,7 @@ def diff_profiles(
         for name in sorted(shared)
         if base_cols[name].get("dtype") != curr_cols[name].get("dtype")
     ]
-    null_rate_deltas: Dict[str, float] = {}
+    null_rate_deltas: dict[str, float] = {}
     for name in sorted(shared):
         delta = round(
             curr_cols[name].get("null_rate", 0.0) - base_cols[name].get("null_rate", 0.0),
@@ -99,8 +98,7 @@ def diff_profiles(
         "row_count_delta": int(curr_profile.get("row_count", 0))
         - int(base_profile.get("row_count", 0)),
         "missing_cell_rate_delta": round(
-            curr_profile.get("missing_cell_rate", 0.0)
-            - base_profile.get("missing_cell_rate", 0.0),
+            curr_profile.get("missing_cell_rate", 0.0) - base_profile.get("missing_cell_rate", 0.0),
             6,
         ),
         "added_columns": sorted(set(curr_cols) - set(base_cols)),
@@ -127,9 +125,9 @@ def format_profile_diff(diff: Mapping[str, Any]) -> str:
 
 
 def format_report_summary(
-    profile_dict: Dict[str, Any],
-    contract_dict: Optional[Dict[str, Any]] = None,
-    remediation_dict: Optional[Dict[str, Any]] = None,
+    profile_dict: dict[str, Any],
+    contract_dict: dict[str, Any] | None = None,
+    remediation_dict: dict[str, Any] | None = None,
 ) -> str:
     """Format a concise human-readable terminal summary from pipeline outputs."""
     lines = [

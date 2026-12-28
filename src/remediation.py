@@ -1,6 +1,6 @@
 """Prioritized data remediation planner and deterministic cleanup execution."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import pandas as pd
 
@@ -17,25 +17,27 @@ from src.models import (
 class RemediationPlanner:
     """Builds prioritized remediation actions from dataset profiles and contract violations."""
 
-    def __init__(self, config: Optional[Config] = None) -> None:
+    def __init__(self, config: Config | None = None) -> None:
         self.config = config or Config()
 
     def plan(
         self,
         profile: DatasetProfile,
-        contract_report: Optional[ContractReport] = None,
+        contract_report: ContractReport | None = None,
     ) -> RemediationPlan:
         """Generate ordered remediation actions based on detected quality issues."""
-        actions: List[RemediationAction] = []
+        actions: list[RemediationAction] = []
         priority = 1
 
         if contract_report is not None and (
             contract_report.violating_row_positions or contract_report.violating_row_indices
         ):
             row_positions = list(contract_report.violating_row_positions)
-            params = {"row_positions": row_positions} if row_positions else {
-                "row_indices": list(contract_report.violating_row_indices)
-            }
+            params = (
+                {"row_positions": row_positions}
+                if row_positions
+                else {"row_indices": list(contract_report.violating_row_indices)}
+            )
             violating_count = len(row_positions) or len(contract_report.violating_row_indices)
             actions.append(
                 RemediationAction(
@@ -104,7 +106,10 @@ class RemediationPlanner:
                         )
                     )
                     priority += 1
-                elif col_prof.semantic_type in ("categorical", "boolean") and col_prof.mode is not None:
+                elif (
+                    col_prof.semantic_type in ("categorical", "boolean")
+                    and col_prof.mode is not None
+                ):
                     actions.append(
                         RemediationAction(
                             priority=priority,
@@ -161,8 +166,8 @@ def apply_remediation(df: pd.DataFrame, plan: RemediationPlan) -> RemediationRes
     working = df.copy()
     quarantined_df = df.iloc[0:0].copy()
     working_positions = list(range(rows_before))
-    applied_actions: List[str] = []
-    columns_dropped: List[str] = []
+    applied_actions: list[str] = []
+    columns_dropped: list[str] = []
 
     for act in sorted(plan.actions, key=lambda item: item.priority):
         if act.action == "drop_duplicates":
@@ -170,7 +175,9 @@ def apply_remediation(df: pd.DataFrame, plan: RemediationPlan) -> RemediationRes
             keep_mask = ~working.duplicated(keep="first").to_numpy()
             working = working.iloc[keep_mask]
             working_positions = [
-                position for position, keep in zip(working_positions, keep_mask) if keep
+                position
+                for position, keep in zip(working_positions, keep_mask, strict=False)
+                if keep
             ]
             if len(working) < before:
                 applied_actions.append(f"drop_duplicates ({before - len(working)} rows)")
@@ -178,14 +185,14 @@ def apply_remediation(df: pd.DataFrame, plan: RemediationPlan) -> RemediationRes
         elif act.action == "quarantine_contract_violations":
             if "row_positions" in act.params:
                 raw_positions = set(act.params["row_positions"])
-                quarantine_mask = [
-                    position in raw_positions for position in working_positions
-                ]
+                quarantine_mask = [position in raw_positions for position in working_positions]
                 quarantined_df = working.iloc[quarantine_mask].copy()
                 keep_mask = [not quarantine for quarantine in quarantine_mask]
                 working = working.iloc[keep_mask]
                 working_positions = [
-                    position for position, keep in zip(working_positions, keep_mask) if keep
+                    position
+                    for position, keep in zip(working_positions, keep_mask, strict=False)
+                    if keep
                 ]
                 quarantined_count = len(quarantined_df)
             else:
@@ -198,16 +205,16 @@ def apply_remediation(df: pd.DataFrame, plan: RemediationPlan) -> RemediationRes
                 else:
                     quarantined_count = 0
             if quarantined_count:
-                applied_actions.append(
-                    f"quarantine_contract_violations ({quarantined_count} rows)"
-                )
+                applied_actions.append(f"quarantine_contract_violations ({quarantined_count} rows)")
 
         elif act.action == "drop_constant_columns":
             cols = [c for c in act.params.get("columns", []) if c in working.columns]
             if cols:
                 working = working.drop(columns=cols)
                 if not quarantined_df.empty:
-                    quarantined_df = quarantined_df.drop(columns=[c for c in cols if c in quarantined_df.columns])
+                    quarantined_df = quarantined_df.drop(
+                        columns=[c for c in cols if c in quarantined_df.columns]
+                    )
                 columns_dropped.extend(cols)
                 applied_actions.append(f"drop_constant_columns ({', '.join(cols)})")
 
@@ -216,9 +223,7 @@ def apply_remediation(df: pd.DataFrame, plan: RemediationPlan) -> RemediationRes
             if col in working.columns and working[col].isna().any():
                 non_null = pd.to_numeric(working[col], errors="coerce").dropna()
                 fill_val: Any = (
-                    float(non_null.median())
-                    if not non_null.empty
-                    else act.params.get("fill_value")
+                    float(non_null.median()) if not non_null.empty else act.params.get("fill_value")
                 )
                 if fill_val is not None and not pd.isna(fill_val):
                     numeric_series = pd.to_numeric(working[col], errors="coerce")
@@ -244,6 +249,8 @@ def apply_remediation(df: pd.DataFrame, plan: RemediationPlan) -> RemediationRes
                     q75 = float(non_null.quantile(0.75))
                     iqr = q75 - q25
                     iqr_mult = float(act.params.get("iqr_multiplier", 1.5))
+                    lower: float | None
+                    upper: float | None
                     if iqr > 0:
                         lower = q25 - iqr_mult * iqr
                         upper = q75 + iqr_mult * iqr

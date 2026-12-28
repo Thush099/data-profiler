@@ -39,7 +39,10 @@ def test_remediation_fixes_nulls_duplicates_constants_and_outliers():
     assert after_profile.columns["age"].null_count == 0
     assert after_profile.columns["annual_income"].null_count == 0
     assert after_profile.columns["plan_tier"].null_count == 0
-    assert after_profile.columns["age"].iqr_outlier_count < before_profile.columns["age"].iqr_outlier_count
+    assert (
+        after_profile.columns["age"].iqr_outlier_count
+        < before_profile.columns["age"].iqr_outlier_count
+    )
     assert (
         after_profile.columns["annual_income"].iqr_outlier_count
         < before_profile.columns["annual_income"].iqr_outlier_count

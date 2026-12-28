@@ -189,9 +189,7 @@ def test_column_rule_rejects_non_finite_bounds(bad: float) -> None:
         ColumnRule(column="x", max_value=bad)
 
 
-@pytest.mark.parametrize(
-    "margin", [float("nan"), float("inf"), float("-inf"), -0.1, True, "0.5"]
-)
+@pytest.mark.parametrize("margin", [float("nan"), float("inf"), float("-inf"), -0.1, True, "0.5"])
 def test_infer_contract_rejects_invalid_numeric_margin(margin: object) -> None:
     df = pd.DataFrame({"a": [1.0, 2.0, 3.0]})
     with pytest.raises(ValueError, match="numeric_margin must be a finite non-negative real"):

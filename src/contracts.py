@@ -2,7 +2,6 @@
 
 import math
 from numbers import Real
-from typing import List, Optional, Set
 
 import pandas as pd
 
@@ -28,13 +27,17 @@ class ContractValidator:
             duplicates = df.columns[df.columns.duplicated()].unique().tolist()
             raise ValueError(f"DataFrame contains duplicate column labels: {duplicates!r}.")
 
-        violations: List[ContractViolation] = []
-        violating_positions: Set[int] = set()
+        violations: list[ContractViolation] = []
+        violating_positions: set[int] = set()
         total_rules_checked = 0
         row_count = len(df)
 
         if contract.strict_columns:
-            expected_cols = set(contract.rules.keys())
+            expected_cols = (
+                set(contract.rules.keys())
+                if isinstance(contract.rules, dict)
+                else {r.column for r in contract.rules}
+            )
             unexpected_cols = sorted(set(df.columns) - expected_cols)
             total_rules_checked += 1
             if unexpected_cols:
@@ -109,7 +112,10 @@ class ContractValidator:
                                 f"max_null_rate {rule.max_null_rate:.1%}."
                             ),
                             sample_indices=idx[:10],
-                            details={"null_rate": round(null_rate, 4), "max_null_rate": rule.max_null_rate},
+                            details={
+                                "null_rate": round(null_rate, 4),
+                                "max_null_rate": rule.max_null_rate,
+                            },
                         )
                     )
 
@@ -235,7 +241,7 @@ def infer_contract(
     name: str = "inferred_contract",
     max_categorical_values: int = 50,
     numeric_margin: float = 0.0,
-    config: Optional[Config] = None,
+    config: Config | None = None,
 ) -> DataContract:
     """Infer a baseline DataContract from clean reference DataFrame statistics."""
     if not isinstance(df, pd.DataFrame):
@@ -261,16 +267,20 @@ def infer_contract(
         not_null = col_prof.null_count == 0
         max_null_rate = 0.0 if not_null else min(1.0, round(col_prof.null_rate * 1.5 + 0.01, 4))
 
-        min_value: Optional[float] = None
-        max_value: Optional[float] = None
-        allowed_values: Optional[List[object]] = None
+        min_value: float | None = None
+        max_value: float | None = None
+        allowed_values: list[object] | None = None
         unique = False
 
         if col_prof.semantic_type == "identifier" and col_prof.non_null_count > 0:
             if col_prof.uniqueness_ratio == 1.0:
                 unique = True
 
-        elif col_prof.semantic_type == "numeric" and col_prof.min is not None and col_prof.max is not None:
+        elif (
+            col_prof.semantic_type == "numeric"
+            and col_prof.min is not None
+            and col_prof.max is not None
+        ):
             if not (math.isfinite(col_prof.min) and math.isfinite(col_prof.max)):
                 raise ValueError(
                     f"column {col_name!r} contains non-finite values; "
